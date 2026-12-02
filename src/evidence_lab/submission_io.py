@@ -58,6 +58,17 @@ def final_citation_sources(citations, catalog):
     return sources
 
 
+def batch_case_summary(case, batch):
+    """Keep the selected attempt addressable when its batch directory moves."""
+    if 'resumed_from' in case:
+        result_file = Path(case['resumed_from'])
+    else:
+        result_file = Path(case['attempt_directory'])/'result.json'
+    return {'sample_id': case['sample_id'], 'status': case['status'],
+            'supported_answer': case['supported_answer'],
+            'result_file': result_file.relative_to(batch).as_posix()}
+
+
 def export_final_answers(questions, batch):
     batch = Path(batch).resolve()
     summary = json.loads((batch/'summary.json').read_text(encoding='utf-8'))
@@ -72,7 +83,7 @@ def export_final_answers(questions, batch):
     results = []
     for question in questions:
         record = by_id[question['sample_id']]
-        path = Path(record['result_file']).resolve()
+        path = (batch/record['result_file']).resolve()
         if not path.is_relative_to(batch):
             raise ValueError('Result file is outside this batch')
         actual = json.loads(path.read_text(encoding='utf-8'))

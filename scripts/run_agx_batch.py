@@ -26,7 +26,7 @@ from evidence_lab.portable import PortableSource
 from evidence_lab.evaluation import load_questions
 from evidence_lab.evidence_selection import select_distinct_pages
 from evidence_lab.runtime_limits import RuntimeLimits
-from evidence_lab.submission_io import final_citation_sources
+from evidence_lab.submission_io import batch_case_summary, final_citation_sources
 
 def save(path,data):
     temp=path.with_suffix('.new')
@@ -194,8 +194,7 @@ def main():
                 'elapsed_scope':'This invocation only; original attempts and previous invocation summaries retained',
                 'sum_recorded_question_seconds':sum(c['end_to_end_seconds'] for c in cases),
                 'resume_invocation':any('resumed_from' in c for c in cases),
-                'cases':[{'sample_id':c['sample_id'],'status':c['status'],'supported_answer':c['supported_answer'],
-                    'result_file':str(Path(c['attempt_directory'])/'result.json')} for c in cases]})
+                'cases':[batch_case_summary(c, args.output) for c in cases]})
         backend=None
         if config['retrieval_route'] not in ('full_corpus_bm25','bm25'):
             assert args.bge_dir and args.reranker_dir,'Pinned retrieval model paths are required'

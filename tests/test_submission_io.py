@@ -6,7 +6,7 @@ import tempfile
 import unittest
 
 from evidence_lab.safe_data import sha256_file
-from evidence_lab.submission_io import configure_inventory, export_final_answers, final_citation_sources
+from evidence_lab.submission_io import batch_case_summary, configure_inventory, export_final_answers, final_citation_sources
 
 
 class SubmissionIOTests(unittest.TestCase):
@@ -42,6 +42,29 @@ class SubmissionIOTests(unittest.TestCase):
         self.assertEqual([r['sample_id'] for r in output['results']], [q['sample_id'] for q in questions])
         self.assertEqual([r['answer'] for r in output['results']], ['Fixture answer', '', ''])
         self.assertFalse(output['official_schema_confirmed'])
+
+    def test_moved_batch_exports_the_original_and_resumed_attempts(self):
+        questions, records = self.batch()
+        summaries = []
+        for record in records:
+            path = Path(record['result_file'])
+            case = json.loads(path.read_text())
+            attempt = path.parent/'attempt-002'
+            attempt.mkdir()
+            path = path.rename(attempt/'result.json')
+            case['attempt_directory'] = str(attempt)
+            if case['sample_id'] == 'withheld':
+                case['attempt_directory'] = str(self.root.parent/'previous-run'/'attempt-001')
+                case['resumed_from'] = str(path)
+            summary = batch_case_summary(case, self.root)
+            self.assertEqual(summary['result_file'], f"{case['sample_id']}/attempt-002/result.json")
+            summaries.append(summary)
+        self.write('summary.json', {'question_denominator': 3, 'completed_attempts': 3, 'cases': summaries})
+        with tempfile.TemporaryDirectory() as destination:
+            moved = self.root.rename(Path(destination)/'copied-batch')
+            output = export_final_answers(questions, moved)
+        self.assertEqual([row['status'] for row in output['results']],
+                         ['answered', 'not_enough_evidence', 'failed'])
 
     def test_withheld_candidate_text_cannot_become_final_output(self):
         questions, _ = self.batch()
