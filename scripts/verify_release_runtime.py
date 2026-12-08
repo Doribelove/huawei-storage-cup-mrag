@@ -13,14 +13,20 @@ project=Path(__file__).resolve().parents[1]
 ap=argparse.ArgumentParser();ap.add_argument('--role',choices=('client','worker'),required=True)
 args=ap.parse_args()
 mode={'legacy_vendor_enabled':False}
-if args.role=='client':
-    spec=importlib.util.spec_from_file_location('release_dependencies',project/'rag-anything-experiments/dependency_loader.py')
-    module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
-    mode=module.configure_dependencies(project)
-modules = ('dotenv','requests','openai','pydantic','pydantic_core','jiter') if args.role=='client' else ('numpy','PIL','pdfplumber','pypdf','pypdfium2','nano_vectordb','psutil','torch','torchvision','transformers','safetensors')
 result={'role':args.role,'python':sys.version.split()[0],'executable':sys.executable,
         'platform':platform.system()+'/'+platform.machine(),'SOABI':sysconfig.get_config_var('SOABI'),
         'isolated':bool(sys.flags.isolated),'dependency_policy':mode,'modules':{},'models_loaded':False}
+if not result['isolated']:
+    result['passed']=False
+    result['error']='Run this preflight with python -I -B to match the release runtime.'
+    print(json.dumps(result,ensure_ascii=False,indent=2))
+    raise SystemExit(1)
+
+if args.role=='client':
+    spec=importlib.util.spec_from_file_location('release_dependencies',project/'rag-anything-experiments/dependency_loader.py')
+    module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
+    result['dependency_policy']=module.configure_dependencies(project)
+modules = ('dotenv','requests','openai','pydantic','pydantic_core','jiter') if args.role=='client' else ('numpy','PIL','pdfplumber','pypdf','pypdfium2','nano_vectordb','psutil','torch','torchvision','transformers','safetensors')
 for name in modules:
     try:
         value=importlib.import_module(name)
